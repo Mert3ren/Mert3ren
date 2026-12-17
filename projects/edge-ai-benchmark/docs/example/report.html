@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edgebench · Inference report</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122b36;--muted:#526973;--line:#d9e3e6;--green:#006e63;--accent:#69ecc5;--mono:ui-monospace,Consolas,'Liberation Mono',monospace}
+body{margin:0;color:var(--ink);background:#f3f6f7;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,nav{max-width:1120px;margin:auto;padding:0 24px}
+header{background:#0b2630;color:white}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{height:70px}
+.brand{font-size:21px;letter-spacing:-.7px;display:flex;align-items:center;gap:12px;font-weight:720}
+.small,th{font:600 11px/1.4 var(--mono);letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
+.brand svg{width:34px}
+button,select{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:9px 13px;background:white;color:inherit;max-width:100%}
+button:hover,select:hover{border-color:var(--green)}
+nav button{font-size:13px;background:#17434b;border-color:#477077;color:white}
+h1{font-size:clamp(27px,4vw,40px);line-height:1.2;letter-spacing:-1.4px;margin:5px 0 9px}
+h2{font-size:18px;letter-spacing:-.35px;margin:0}
+p{margin:4px 0;color:var(--muted);font-size:14px}
+.intro{padding:29px 0 24px}
+.intro .small{color:var(--green)}
+#pick{font-size:14px;font-weight:600}
+.card,details{border:1px solid var(--line);background:white;border-radius:14px;padding:21px 24px;margin-bottom:16px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.value{font-size:clamp(25px,3vw,36px);font-weight:650;letter-spacing:-1px;line-height:1.4}
+.value small{font:500 14px var(--mono);margin-left:5px;letter-spacing:0}
+.metrics .card:first-child{color:white;background:#0d383f;border-color:#0d383f}
+.metrics .card:first-child .small{color:var(--accent)}
+#plot{position:relative;min-height:230px;margin:10px 0 0}
+#graph{display:block;width:100%;height:232px;touch-action:pan-y}
+#tip{position:absolute;pointer-events:none;color:white;background:#0b2630;padding:6px 9px;border-radius:6px;font:12px var(--mono)}
+#legend{display:flex;gap:17px;font:12px var(--mono);color:var(--muted)}
+#legend b:before{content:"";display:inline-block;border-top:2px dashed #007367;width:20px;margin:0 6px 3px 0}
+#legend b+b:before{border-color:#c0661b}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tbody tr:last-child td{border-bottom:0}
+tr.selected{background:#e4f7f0}
+td button{border:0;color:var(--green);font-weight:650;padding:0;background:none;text-align:left}
+td button:hover{text-decoration:underline}
+.scroll{overflow:auto;margin:8px -8px 0}
+summary{cursor:pointer;font-weight:600}
+pre{font:13px/1.75 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+footer{padding:0 0 32px;color:var(--muted);font-size:13px}
+@media(max-width:720px){main,nav{padding:0 14px}.card,details{padding:15px}.metrics{grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}.metrics .card{margin:0}.intro{padding:21px 0}nav{height:62px}select{width:100%}.small{font-size:10px}}
+@media print{body{background:white}header,button#csv{display:none}.card{break-inside:avoid}.metrics .card:first-child{background:white;color:inherit}.metrics .card:first-child .small{color:var(--green)}}
+</style>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 36 30" fill="none" stroke="#69ecc5" stroke-width="4"><path d="M2 20h7l6-14 6 18 5-12h8"/></svg>Edgebench</div>
+<button id="csv">↓ &nbsp; Export samples</button>
+</nav></header>
+<main>
+<section class="row intro">
+<div><div class="small" id="kicker"></div><h1>Inference performance</h1><p id="subtitle"></p></div>
+<select id="pick" aria-label="Active test case"></select>
+</section>
+<div class="metrics" id="metrics"></div>
+<section class="card">
+<div class="row"><div><h2>Latency by iteration</h2><p id="scope"></p></div><div id="legend"><b>Median</b><b>P95</b></div></div>
+<div id="plot"><svg id="graph" role="img" aria-label="Latency in milliseconds per timed inference"></svg><div id="tip" hidden></div></div>
+<p id="budget"></p>
+</section>
+<section class="card">
+<h2>Test cases</h2>
+<div class="scroll"><table>
+<thead><tr><th>Model / input</th><th>Provider</th><th>Mean ms</th><th>P50 ms</th><th>P95 ms</th><th>P99 ms</th><th>FPS</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+</section>
+<details><summary>Hardware, provider placement &amp; reproducibility</summary><pre id="meta"></pre></details>
+<footer>Batch 1 · Synchronous host-to-host ONNX Runtime calls include transfers. Image preparation, decoding and NMS are excluded. FPS is 1,000 divided by mean latency in ms. This is a speed test on one image, not an accuracy evaluation.</footer>
+</main>
+<script type="application/json" id="data">{
+  "version": 1,
+  "timestamp": "2026-12-17T11:29:34+00:00",
+  "label": "Cloud CPU",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "os": "Linux x86_64",
+  "python": "3.12.16",
+  "ort": "1.24.4",
+  "numpy": "2.3.5",
+  "pillow": "13.0.0",
+  "threads": 2,
+  "warmup": 15,
+  "runs": 100,
+  "image": "bus.jpg",
+  "image_sha256": "c02019c4979c191eb739ddd944445ef408dad5679acab6fd520ef9d434bfbc63",
+  "cases": [
+    {
+      "model": "yolo11n-320.onnx",
+      "sha256": "a62ffb571d8d3194fd99cc37573bfed80c87ae7d837ceb2032af0e26f3d1e1d7",
+      "shape": [
+        1,
+        3,
+        320,
+        320
+      ],
+      "tensor_sha256": "5820adf1e0cf5596e355d2d759316ac6aac0d0f8b76c3511ad7523df9e72483d",
+      "backend": "cpu",
+      "primary": "CPUExecutionProvider",
+      "nodes": {
+        "CPUExecutionProvider": 409
+      },
+      "max_abs_delta": 0.0,
+      "samples": [
+        16.048956,
+        13.240782,
+        13.806879,
+        13.675721,
+        13.777505,
+        14.067172,
+        13.199761,
+        13.520466,
+        13.888563,
+        14.403371,
+        13.811767,
+        41.71666,
+        25.277364,
+        21.003497,
+        20.799999,
+        18.773368,
+        15.081447,
+        14.371154,
+        13.689501,
+        14.9375,
+        15.10919,
+        13.201523,
+        14.090708,
+        15.378026,
+        17.717725,
+        17.194364,
+        15.690318,
+        29.154348,
+        21.314198,
+        21.647791,
+        21.528041,
+        21.373046,
+        22.428963,
+        21.61986,
+        21.490364,
+        21.284252,
+        21.421639,
+        21.374749,
+        21.352925,
+        21.278553,
+        20.063896,
+        14.671317,
+        15.376825,
+        16.713737,
+        15.959686,
+        14.843047,
+        13.046389,
+        14.297772,
+        16.273831,
+        16.732305,
+        19.291637,
+        16.327343,
+        17.550854,
+        15.49917,
+        13.644193,
+        14.238422,
+        18.727694,
+        21.384524,
+        20.864367,
+        21.013492,
+        21.168767,
+        21.405705,
+        20.008352,
+        16.309005,
+        15.721496,
+        16.911626,
+        15.342643,
+        17.206512,
+        18.838832,
+        21.357794,
+        21.248027,
+        21.22391,
+        21.242309,
+        21.131821,
+        21.195698,
+        20.124172,
+        22.244751,
+        18.424044,
+        13.168683,
+        12.914429,
+        13.407465,
+        13.796794,
+        13.821061,
+        13.540556,
+        14.186233,
+        13.093099,
+        13.038136,
+        14.147375,
+        14.288157,
+        16.382406,
+        26.742981,
+        15.333398,
+        13.751285,
+        13.688029,
+        13.626677,
+        15.857841,
+        13.978689,
+        14.974054,
+        13.99271,
+        14.044669
+      ],
+      "mean": 17.441427080000004,
+      "p50": 16.004321,
+      "p95": 22.2539616,
+      "p99": 29.279971120000063,
+      "fps": 57.33475795376256
+    },
+    {
+      "model": "yolo11n-640.onnx",
+      "sha256": "a2b357dc7984b5b2d02fbbff35b8afceff87898e474ed5cc06a9d8e685ae1bdd",
+      "shape": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "tensor_sha256": "69fe6a73c14a7fa652ad776e1863f630978386c6f5c6c8346ed7fb1d4f037192",
+      "backend": "cpu",
+      "primary": "CPUExecutionProvider",
+      "nodes": {
+        "CPUExecutionProvider": 409
+      },
+      "max_abs_delta": 0.0,
+      "samples": [
+        89.027053,
+        88.03384,
+        88.513887,
+        87.290997,
+        88.117146,
+        87.344116,
+        87.198637,
+        96.587892,
+        87.968952,
+        89.557065,
+        88.212871,
+        87.709539,
+        88.248535,
+        87.872396,
+        87.453152,
+        88.552676,
+        86.849406,
+        87.384766,
+        89.75964,
+        87.822018,
+        87.795438,
+        88.078215,
+        87.869941,
+        87.855679,
+        87.591529,
+        87.247609,
+        87.649127,
+        87.202501,
+        87.999997,
+        93.436403,
+        93.597587,
+        87.96845,
+        87.92264,
+        88.0609,
+        87.88299,
+        87.182711,
+        86.727972,
+        86.947655,
+        68.988297,
+        87.471377,
+        103.242155,
+        89.228296,
+        87.749288,
+        87.938344,
+        87.735196,
+        86.238362,
+        52.884246,
+        52.71511,
+        76.680425,
+        51.605811,
+        50.450464,
+        57.017399,
+        52.845948,
+        52.442408,
+        51.871794,
+        52.858317,
+        51.51253,
+        61.9352,
+        53.368388,
+        53.814654,
+        53.078821,
+        54.019173,
+        51.30073,
+        52.432682,
+        54.429874,
+        78.143092,
+        51.472841,
+        52.770313,
+        56.051989,
+        80.241677,
+        78.891021,
+        85.908062,
+        58.461555,
+        52.289626,
+        54.112385,
+        51.358327,
+        51.260649,
+        49.928304,
+        51.000416,
+        51.464498,
+        52.061441,
+        49.996977,
+        51.39984,
+        50.09761,
+        50.902829,
+        50.772891,
+        52.011345,
+        67.370228,
+        51.138564,
+        52.400083,
+        51.054567,
+        52.356778,
+        56.861454,
+        51.911584,
+        51.342063,
+        52.050074,
+        50.83871,
+        50.219163,
+        50.266404,
+        57.188438
+      ],
+      "mean": 70.49973015,
+      "p50": 72.834361,
+      "p95": 89.56719375,
+      "p99": 96.65443463000003,
+      "fps": 14.184451456371992
+    }
+  ]
+}</script>
+<script>
+const $=id=>document.getElementById(id), d=JSON.parse($('data').textContent), cases=d.cases;
+const names={cpu:'CPU',cuda:'CUDA',trt:'TensorRT',trt16:'TensorRT · FP16 enabled'};
+const fmt=n=>n.toFixed(2), tag=r=>r.model.replace(/\.onnx$/i,'')+' · '+r.shape[3]+'×'+r.shape[2];
+let active=0;
+$('kicker').textContent=d.label+'  /  '+d.timestamp.slice(0,10);
+$('subtitle').textContent='ONNX Runtime '+d.ort+'   ·   '+d.threads+' intra-op threads   ·   Batch 1';
+cases.forEach((r,i)=>{
+  $('pick').add(new Option(tag(r)+'   /   '+names[r.backend],i));
+  const row=$('rows').insertRow(), b=document.createElement('button');
+  b.textContent=tag(r); b.onclick=()=>select(i); row.insertCell().append(b);
+  [names[r.backend],...[r.mean,r.p50,r.p95,r.p99,r.fps].map(fmt)].forEach(t=>row.insertCell().textContent=t);
+});
+function select(i){
+  active=i;const r=cases[i];$('pick').value=i;
+  [...$('rows').rows].forEach((row,j)=>row.classList.toggle('selected',i===j));
+  $('metrics').replaceChildren();
+  for(const [label,value,unit] of [['Throughput',r.fps,'FPS'],['Median',r.p50,'ms'],['P95 latency',r.p95,'ms'],['P99 latency',r.p99,'ms']]){
+    const box=document.createElement('div');box.className='card';
+    box.innerHTML='<div class="small">'+label+'</div><div class="value">'+fmt(value)+'<small>'+unit+'</small></div>';
+    $('metrics').append(box);
+  }
+  $('scope').textContent=d.runs+' timed calls   ·   '+d.warmup+' warm-up calls excluded   ·   ms';
+  const count=r.samples.filter(t=>t<=1000/30).length;
+  $('budget').textContent=count+' of '+d.runs+' calls finished within 33.33 ms, the entire frame budget at 30 FPS.';
+  $('meta').textContent=['Run label (user supplied)   '+d.label,'Recorded   '+d.timestamp,'Host CPU   '+d.cpu,
+    'OS   '+d.os,'Python   '+d.python+'    NumPy   '+d.numpy+'    Pillow   '+d.pillow,
+    'ONNX Runtime   '+d.ort,'Model   '+r.model,'Input   '+r.shape.join(' × ')+' FP32',
+    'Image   '+d.image,'Primary provider   '+r.primary,'Profiled node events (separate run)   '+JSON.stringify(r.nodes),
+    'Max absolute output difference vs CPU   '+r.max_abs_delta,
+    'Model SHA-256   '+r.sha256,'Image SHA-256   '+d.image_sha256,'Input tensor SHA-256   '+r.tensor_sha256].join('\n');
+  draw();
+}
+function draw(){
+  const r=cases[active], a=r.samples, n=a.length, svg=$('graph'), W=svg.clientWidth, L=45, R=W-15, B=198;
+  const max=Math.max(...a)*1.1, x=i=>L+(R-L)*(n===1?.5:i/(n-1)), y=v=>B-v/max*(B-10);
+  const pts=a.map((v,i)=>x(i)+','+y(v)).join(' ');
+  let out='<defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#42cbb4" stop-opacity=".25"/><stop offset="1" stop-color="#42cbb4" stop-opacity="0"/></linearGradient></defs>';
+  for(let j=0;j<=4;j++){
+    const value=max*j/4, yy=y(value);
+    out+='<path d="M'+L+' '+yy+'H'+R+'" stroke="#e2ebed"/><text x="1" y="'+(yy+4)+'">'+value.toFixed(max<10?2:1)+'</text>';
+  }
+  const ticks=Math.min(n,W<500?4:7);
+  for(let j=0;j<ticks;j++){
+    const i=Math.round(j*(n-1)/Math.max(1,ticks-1));
+    out+='<text x="'+x(i)+'" y="221" text-anchor="middle">'+(i+1)+'</text>';
+  }
+  out+='<polygon fill="url(#fill)" points="'+x(0)+','+B+' '+pts+' '+x(n-1)+','+B+'"/><polyline points="'+pts+'" fill="none" stroke="#007669" stroke-width="2" stroke-linejoin="round"/>';
+  for(const [v,c] of [[r.p50,'#007669'],[r.p95,'#c0661b']])out+='<path d="M'+L+' '+y(v)+'H'+R+'" stroke="'+c+'" stroke-width="1.5" stroke-dasharray="5 5"/>';
+  svg.innerHTML='<g fill="#526973" font-family="monospace" font-size="11">'+out+'</g><circle id="dot" r="4" fill="#0b2630" cx="'+x(0)+'" cy="'+y(a[0])+'"/>';
+  const tip=$('tip');tip.hidden=true;
+  svg.onpointermove=e=>{
+    const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(R-L)*(n-1))));
+    $('dot').setAttribute('cx',x(i));$('dot').setAttribute('cy',y(a[i]));
+    tip.textContent='#'+(i+1)+'  ·  '+fmt(a[i])+' ms';tip.hidden=false;
+    tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x(i)-55))+'px';tip.style.top=Math.max(0,y(a[i])-38)+'px';
+  };
+  svg.onpointerleave=()=>tip.hidden=true;
+}
+$('pick').onchange=e=>select(Number(e.target.value));
+$('csv').onclick=()=>{
+  const lines=['case,backend,height,width,iteration,latency_ms'];
+  cases.forEach((r,i)=>r.samples.forEach((t,j)=>lines.push([i+1,r.backend,...r.shape.slice(2),j+1,t].join(','))));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/csv'}));
+  a.download='samples.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+window.addEventListener('resize',draw);select(0);
+</script>
+</html>

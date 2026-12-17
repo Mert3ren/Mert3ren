@@ -16,6 +16,13 @@ I’m a third-year Computer Engineering student at Düzce University, graduating
 - Deployed and optimized inference on **Jetson Orin NX** under Linux. Integrated onboard software with a Pixhawk Cube Orange flight controller using ROS 2 and MAVLink.
 - Helped build the aircraft model and Gazebo world for flight simulation. Tested autonomous flight software with ArduPilot software-in-the-loop and Mission Planner.
 
+### [Edgebench · Edge AI Performance Benchmark](https://github.com/Mert3ren/Mert3ren/tree/main/projects/edge-ai-benchmark)
+**Python · ONNX Runtime · YOLO11n**
+
+Can a model that averages **57.33 FPS** still miss a 30 FPS deadline? I measured 100 calls at each of two input sizes on a cloud CPU. At 320 × 320, one call took 41.72 ms. At 640 × 640, every call exceeded 33.33 ms.
+
+[Read the experiment](https://github.com/Mert3ren/Mert3ren/blob/main/projects/edge-ai-benchmark/docs/frame-budget.md) &nbsp; · &nbsp; [Inspect the Python code](https://github.com/Mert3ren/Mert3ren/blob/main/projects/edge-ai-benchmark/edgebench/core.py) &nbsp; · &nbsp; [View the dashboard](https://github.com/Mert3ren/Mert3ren/blob/main/projects/edge-ai-benchmark/docs/report.png)
+
 ### [Mars Space Vision](https://github.com/Mert3ren/Mars-Space-Vision)
 **NASA Space Apps Challenge 2026 · Istanbul · Galactic Problem Solver**
 
